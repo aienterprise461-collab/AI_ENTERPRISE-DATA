@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI ENTERPRISE - Solar Worker Management Hub</title>
+    
+    <!-- FIREBASE PLATFORM CORE LIBRARIES -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #0284c7;
+            --secondary-color: #0f172a;
+            --accent-color: #ea580c;
+            --success-color: #16a34a;
+            --bg-light: #f8fafc;
+            --border-color: #cbd5e1;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #f1f5f9;
+            color: #334155;
+            padding: 15px;
+        }
+
+        /* LIVE SYNC STATUS FLOATER */
+        #sync-status {
+            position: fixed;
+            bottom: 15px;
+            right: 15px;
+            background: #1e293b;
+            color: #fbbf24;
+            padding: 8px 15px;
+            border-radius: 30px;
+            font-size: 12px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* SECURITY GATEWAY - LOGIN SCREEN */
+        #login-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(rgba(15, 23, 42, 0.95), rgba(2, 132, 199, 0.95)), 
+                        url('https://images.unsplash.com/photo-1509391366360-2e959784a276?auto=format&fit=crop&w=1200&q=80');
+            background-size: cover;
+            background-position: center;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .login-box {
+            background: white;
+            padding: 35px;
+            border-radius: 16px;
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+            border-top: 5px solid var(--primary-color);
+        }
+
+        .login-box h2 {
+            color: var(--secondary-color);
+            margin-bottom: 5px;
+            font-size: 24px;
+            font-weight: 800;
+        }
+
+        .login-box p {
+            font-size: 13px;
+            color: #64748b;
+            margin-bottom: 25px;
+        }
+
+        .login-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            text-align: left;
+            margin-bottom: 15px;
+        }
+
+        .login-group label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #475569;
+        }
+
+        .login-group input {
+            padding: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            transition: border 0.2s;
+        }
+
+        .login-group input:focus {
+            border-color: var(--primary-color);
+        }
+
+        .btn-login {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            margin-top: 10px;
+            transition: background 0.2s;
+        }
+
+        .btn-login:hover {
+            background: #0369a1;
+        }
+
+        #error-msg {
+            color: #ef4444;
+            font-size: 13px;
+            font-weight: 600;
+            margin-top: 10px;
+            display: none;
+        }
+
+        /* APPLICATION LAYER */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: none;
+        }
+
+        header {
+            background: linear-gradient(rgba(2, 132, 199, 0.85), rgba(15, 23, 42, 0.9)), 
+                        url('https://images.unsplash.com/photo-1509391366360-2e959784a276?auto=format&fit=crop&w=1200&q=80');
+            background-size: cover;
+            background-position: center;
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+
+        .header-top-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            padding-bottom: 15px;
+        }
+
+        .company-title {
+            font-size: 52px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+            text-shadow: 2px 2px 5px rgba(0,0,0,0.5);
+            line-height: 1.1;
+        }
+
+        .company-subtitle {
+            font-size: 18px;
+            font-weight: 600;
+            color: #fbbf24; 
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+
+        .company-details {
+            background: rgba(15, 23, 42, 0.6);
+            padding: 15px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.6;
+            border-top: 3px solid #f97316;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 15px;
+            backdrop-filter: blur(5px);
+        }
+
+        .gst-badge {
+            background: #ea580c;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-family: monospace;
+        }
+
+        /* VIEW SCREEN MANAGER */
+        .view-section { display: none; }
+        .view-section.active { display: block; }
+
+        .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+            margin-bottom: 20px;
+        }
+
+        .panel-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--secondary-color);
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #f1f5f9;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .backup-controls { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn-backup { background: #0d9488; color: white; padding: 6px 12px; font-size: 12px; border:none; border-radius:4px; cursor:pointer;}
+        .btn-excel { background: #16a34a; color: white; padding: 6px 12px; font-size: 12px; border:none; border-radius:4px; cursor:pointer;}
+        .btn-edit { background: #f59e0b; color: white; padding: 4px 10px; font-size: 12px; margin-left: 10px; border-radius: 4px; cursor: pointer; border:none;}
+
+        .worker-input-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+            background: #f8fafc;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px dashed #cbd5e1;
+            align-items: flex-end;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex-grow: 1;
+            min-width: 200px;
+        }
+
+        .input-group label { font-size: 12px; font-weight: 700; color: #64748b; }
+        .input-group input { padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; outline: none; }
+
+        .btn { padding: 10px 20px; font-weight: 700; font-size: 13px; border-radius: 6px; cursor: pointer; border: none; text-transform: uppercase;}
+        .btn-primary { background: var(--primary-color); color: white; }
+        .btn-success { background: var(--success-color); color: white; }
+        .btn-back { background: #64748b; color: white; margin-bottom: 15px; font-size: 14px; }
+
+        /* GRID INTERFACE FOR WORKERS */
+        .worker-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .worker-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 15px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border-top: 4px solid var(--primary-color);
+        }
+
+        .worker-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
+        }
+
+        .worker-name { font-size: 18px; font-weight: 700; color: var(--secondary-color); }
+        .worker-meta { font-size: 13px; color: #64748b; }
+
+        .card-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        /* INTERMEDIATE SITE ROUTER CARD */
+        .site-selection-container {
+            max-width: 600px;
+            margin: 40px auto;
+            text-align: center;
+            background: white;
+            padding: 35px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1);
+            border-top: 4px solid var(--accent-color);
+        }
+
+        .site-selection-container h3 { font-size: 22px; color: var(--secondary-color); margin-bottom: 10px; }
+        .site-selection-container select { width: 100%; padding: 12px; font-size: 16px; border: 1px solid var(--border-color); border-radius: 8px; outline: none; margin-bottom: 20px; font-weight: 600; }
+
+        /* DOUBLE COLUMN FILE LAYOUT */
+        .profile-layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+        @media (min-width: 1024px) { .profile-layout { grid-template-columns: 1fr 1fr; } }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px;
+            background: #f8fafc;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px dashed #cbd5e1;
+        }
+
+        .form-group { display: flex; flex-direction: column; gap: 4px; }
+        .form-group label { font-size: 11px; font-weight: 700; color: #64748b; }
+        .form-group input { padding: 8px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 12px; }
+
+        .table-container { overflow-x: auto; max-height: 350px; border: 1px solid #e2e8f0; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th { background-color: #f1f5f9; color: #475569; font-weight: 700; padding: 10px; position: sticky; top: 0; border-bottom: 2px solid #cbd5e1; z-index: 5; text-transform: uppercase; font-size: 11px; }
+        td { padding: 10px; border-bottom: 1px solid #f1f5f9; }
+
+        .delete-btn { background: none; border: none; color: #ef4444; cursor: pointer; font-weight: 600; }
+
+        .summary-box {
+            margin-top: 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 10px 15px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .summary-amount { font-weight: 800; font-size: 16px; color: var(--success-color); }
+        
+        .balance-strip {
+            background: #fff7ed;
+            border: 1px solid #ffedd5;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            align-items: center;
+            border-left: 5px solid #f97316;
+        }
+        
+        .active-worker-badge { font-size: 22px; font-weight: 800; color: var(--secondary-color); display: flex; align-items: center; gap: 8px; }
+        .current-site-badge { background: #ffedd5; color: #ea580c; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 14px; border: 1px solid #fed7aa; display: inline-block; }
+    </style>
+</head>
+<body>
+
+<!-- REALTIME SYSTEM SYNC DETECTOR -->
+<div id="sync-status">🟢 Connecting to Cloud System...</div>
+
+<!-- LOGON PANEL MODULE -->
+<div id="login-screen">
+    <div class="login-box">
+        <h2>AI ENTERPRISE</h2>
+        <p>Solar Management Portal Security</p>
+        
+        <div class="login-group">
+            <label>User ID</label>
+            <input type="text" id="username-input" placeholder="Enter User ID...">
+        </div>
+        
+        <div class="login-group">
+            <label>Password</label>
+            <input type="password" id="password-input" placeholder="Enter Password..." onkeypress="handleKeyPress(event)">
+        </div>
+        
+        <button class="btn-login" onclick="checkLogin()">Sign In</button>
+        <div id="error-msg">❌ Incorrect User ID or Password!</div>
+    </div>
+</div>
+
+<!-- WORKER OPERATIONS HUB DASHBOARD -->
+<div class="container" id="main-app-content">
+    <header>
+        <div class="header-top-flex">
+            <div>
+                <div class="company-title">AI ENTERPRISE</div>
+                <div class="company-subtitle">Solar Installation work</div>
+            </div>
+        </div>
+        
+        <div class="company-details">
+            <div>
+                <strong>Proprietor:</strong> Prof-RABIUL SK<br>
+                <strong>Contact No:</strong> +91 8918305391<br>
+                <strong>Email:</strong> aienterprise461@gmail.com
+            </div>
+            <div>
+                <strong>Address:</strong> Vill-Jalalpur, PO-Dallutola,<br>
+                PS-Manikchak, Dist-Malda, WB, 732202<br>
+                <strong>GSTIN:</strong> <span class="gst-badge">19KFVPS3313Q1Z6</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- SCREEN BLOCK A: MASTER REGISTRY AREA -->
+    <div id="directory-view" class="view-section active">
+        <div class="panel">
+            <div class="panel-title">
+                <span>👥 Worker Details (Prothome Worker List)</span>
+                <div class="backup-controls">
+                    <button class="btn-excel" onclick="exportSummaryToExcel()">📊 Download Full Excel Report</button>
+                    <button class="btn-backup" onclick="exportDatabaseBackup()">📥 Emergency JSON Backup</button>
+                </div>
+            </div>
+            
+            <div class="worker-input-bar">
+                <div class="input-group">
+                    <label>Worker Full Name</label>
+                    <input type="text" id="new-worker-name" placeholder="Enter Worker Name...">
+                </div>
+                <div class="input-group">
+                    <label>Designation / Role</label>
+                    <input type="text" id="new-worker-role" placeholder="e.g. Fitter, Labor, Welder...">
+                </div>
+                <button class="btn btn-primary" onclick="createNewWorker()">Add Worker File</button>
+            </div>
+
+            <div class="worker-grid" id="workers-list-container"></div>
+        </div>
+    </div>
+
+    <!-- SCREEN BLOCK B: PROJECT ASSIGNATION ROUTER -->
+    <div id="site-select-view" class="view-section">
+        <button class="btn btn-back" onclick="showDirectoryView()">⬅ Back to Worker List</button>
+        
+        <div class="site-selection-container">
+            <h3>📍 Step 2: Project Site Select Korun</h3>
+            <p id="site-screen-worker-info">Loading active profile links...</p>
+            
+            <select id="active-site-dropdown" onchange="handleSiteSelectionChange(this.value)">
+                <option value="">-- Choose Project Site --</option>
+                <option value="--ADD--">+ Add New Custom Site...</option>
+            </select>
+            
+            <div style="margin-top: 10px;">
+                <button class="btn btn-success" style="width:100%; padding:12px;" onclick="confirmSiteAndOpenFiles()">Open Transaction & Work File ➡️</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCREEN BLOCK C: DUAL DATABASE ENGINE COMPONENT -->
+    <div id="profile-view" class="view-section">
+        <button class="btn btn-back" onclick="backToSiteSelection()">⬅ Back to Site Select</button>
+        
+        <div class="balance-strip">
+            <div>
+                <span style="font-size: 12px; font-weight: 700; color: #9a3412;">Worker Profile</span>
+                <div class="active-worker-badge">
+                    <span id="active-profile-name">Loading Profile</span>
+                    <button class="btn-edit" onclick="editCurrentWorkerInfo()">✏️ Edit</button>
+                </div>
+            </div>
+
+            <div>
+                <span style="font-size: 12px; font-weight: 700; color: #9a3412;">Active Selected Site</span>
+                <div><span id="current-active-site-text" class="current-site-badge">None</span></div>
+            </div>
+
+            <div style="text-align: right;">
+                <span style="font-size: 12px; font-weight: 700; color: #9a3412;">Net Balance (Grand Total)</span>
+                <div id="profile-net-balance" style="font-size: 20px; font-weight: 800;">₹0.00</div>
+            </div>
+        </div>
+
+        <div class="profile-layout">
+            <!-- TRANSACTIONS REGISTER CARD (LEFT) -->
+            <div class="panel">
+                <div class="panel-title">
+                    <span>💳 Transaction History (Left Side)</span>
+                    <button class="btn-excel" style="padding:4px 8px; font-size:11px;" onclick="exportTransactionsToExcel()">Download Excel</button>
+                </div>
+                
+                <div class="form-grid">
+                    <div class="form-group"><label>Date</label><input type="date" id="t-date"></div>
+                    <div class="form-group"><label>Transaction ID</label><input type="text" id="t-id" placeholder="e.g. TXN102"></div>
+                    <div class="form-group"><label>Site Location</label><input type="text" id="t-site" disabled style="background:#e2e8f0;"></div>
+                    <div class="form-group"><label>Amount (₹)</label><input type="number" id="t-amount" placeholder="0.00"></div>
+                    <button class="btn btn-primary" style="grid-column: 1/-1; padding: 6px;" onclick="submitTransaction()">Add Transaction</button>
+                </div>
+
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr><th>Date</th><th>Transaction ID</th><th>Site</th><th>Amount</th><th>Total Paid</th><th>Action</th></tr>
+                        </thead>
+                        <tbody id="txn-table-rows"></tbody>
+                    </table>
+                </div>
+                <div class="summary-box">
+                    <div>Grand Total Paid:</div>
+                    <div class="summary-amount" id="txn-total-box" style="color: var(--primary-color);">₹0.00</div>
+                </div>
+            </div>
+
+            <!-- PERFORMANCE LEDGER CARD (RIGHT) -->
+            <div class="panel">
+                <div class="panel-title">
+                    <span>🛠️ Work History (Right Side)</span>
+                    <button class="btn-excel" style="padding:4px 8px; font-size:11px;" onclick="exportWorkToExcel()">Download Excel</button>
+                </div>
+                
+                <div class="form-grid">
+                    <div class="form-group"><label>Site Location</label><input type="text" id="w-site" disabled style="background:#e2e8f0;"></div>
+                    <div class="form-group"><label>Date</label><input type="date" id="w-date"></div>
+                    <div class="form-group"><label>Work Description</label><input type="text" id="w-work" placeholder="e.g. Structure Alignment"></div>
+                    <div class="form-group"><label>Qty</label><input type="number" id="w-qty" placeholder="0" oninput="calcWorkForm()"></div>
+                    <div class="form-group"><label>Rate</label><input type="number" id="w-rate" placeholder="0" oninput="calcWorkForm()"></div>
+                    <div class="form-group"><label>Amount (₹)</label><input type="number" id="w-amount" disabled placeholder="0.00"></div>
+                    <button class="btn btn-primary" style="grid-column: 1/-1; padding: 6px;" onclick="submitWorkRecord()">Add Work History</button>
+                </div>
+
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr><th>Site</th><th>Date</th><th>Work Description</th><th>Qty</th><th>Rate</th><th>Amount</th><th>Action</th></tr>
+                        </thead>
+                        <tbody id="work-table-rows"></tbody>
+                    </table>
+                </div>
+                <div class="summary-box">
+                    <div>Total Amount (Kajer Hisab):</div>
+                    <div class="summary-amount" id="work-total-box">₹0.00</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // =======================================================
+    // 🔗 STEP 1: APNAR FIREBASE DATABASE KEYS EHANE BOSHAN 🔗
+    // =======================================================
+    const firebaseConfig = {
+        apiKey: "YOUR_API_KEY",
+        authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+        databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+        projectId: "YOUR_PROJECT_ID",
+        storageBucket: "YOUR_PROJECT_ID.appspot.com",
+        messagingSenderId: "YOUR_MESSAGING_ID",
+        appId: "YOUR_APP_ID"
+    };
+    
+    // Safety Engine Verification
+    let dbEnabled = false;
+    let db;
+    try {
+        if(firebaseConfig.apiKey !== "YOUR_API_KEY" && firebaseConfig.apiKey !== "") {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.database();
+            dbEnabled = true;
+        }
+    } catch(err) {
+        console.warn("Realtime Engine Config Interrupted. Standing by in Local Mode.");
+    }
+
+    // STATE CONTROLLERS
+    let database = {};
+    let projectSites = [];
+    let activeWorkerId = null;
+    let selectedSiteName = "";
+    const GSTIN_NUMBER = "19KFVPS3313Q1Z6";
+
+    // IMMUNE SECURITY LOGIC (Never blocks app on loading screen)
+    function checkLogin() {
+        const user = document.getElementById('username-input').value.trim();
+        const pass = document.getElementById('password-input').value.trim();
+        const errorMsg = document.getElementById('error-msg');
+
+        if (user === "admin" && pass === "AI@2026") {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-app-content').style.display = 'block';
+            
+            // Initiate Syncing Systems AFTER Login is verified
+            if (dbEnabled) {
+                startLiveCloudSync(); 
+            } else {
+                document.getElementById('sync-status').innerHTML = "⚠️ Standalone Mode: Local Sandbox Active";
+                document.getElementById('sync-status').style.color = "#ea580c";
+                loadLocalClientData();
+            }
+        } else {
+            errorMsg.style.display = 'block';
+            document.getElementById('password-input').value = '';
+        }
+    }
+
+    function handleKeyPress(event) { if (event.key === "Enter") { checkLogin(); } }
+
+    // REALTIME NETWORKING SERVICES
+    function startLiveCloudSync() {
+        const indicator = document.getElementById('sync-status');
+        
+        db.ref('ai_enterprise_db').on('value', (snapshot) => {
+            database = snapshot.val() || {};
+            saveLocalBackupCopy();
+            renderDirectory();
+            if (activeWorkerId) renderProfileData();
+            indicator.innerHTML = "☁️ Cloud Synced: Realtime Connection Secured";
+            indicator.style.color = "#34d399";
+        }, (error) => {
+            indicator.innerHTML = "❌ Connection Denied: Verify Security Rules";
+            indicator.style.color = "#f87171";
+            loadLocalClientData();
+        });
+
+        db.ref('ai_enterprise_sites').on('value', (snapshot) => {
+            projectSites = snapshot.val() || [];
+            if(document.getElementById('site-select-view').classList.contains('active')) {
+                populateSitesDropdown();
+            }
+        });
+    }
+
+    function pushDataToCloud() {
+        saveLocalBackupCopy();
+        if(dbEnabled) {
+            document.getElementById('sync-status').innerHTML = "⏳ Sending Packages...";
+            db.ref('ai_enterprise_db').set(database);
+        } else {
+            renderDirectory();
+        }
+    }
+
+    function pushSitesToCloud() {
+        if(dbEnabled) { db.ref('ai_enterprise_sites').set(projectSites); }
+    }
+
+    function saveLocalBackupCopy() { localStorage.setItem('ai_local_db_cache', JSON.stringify(database)); }
+    function loadLocalClientData() {
+        const cached = localStorage.getItem('ai_local_db_cache');
+        if(cached) { database = JSON.parse(cached); renderDirectory(); }
+    }
+
+    // INJECT DEFAULT WORK CALENDARS
+    document.getElementById('t-date').valueAsDate = new Date();
+    document.getElementById('w-date').valueAsDate = new Date();
+
+    // INTERACTION MECHANISMS
+    function createNewWorker() {
+        const nameField = document.getElementById('new-worker-name');
+        const roleField = document.getElementById('new-worker-role');
+        const name = nameField.value.trim();
+        const role = roleField.value.trim() || 'Worker';
+
+        if(!name) { alert('Doya kore Worker er nam bhashan!'); return; }
+        const id = 'W_' + Date.now();
+        database[id] = { id, name, role, transactions: false, works: false };
+        
+        pushDataToCloud();
+        nameField.value = ''; roleField.value = '';
+    }
+
+    function renderDirectory() {
+        const box = document.getElementById('workers-list-container');
+        if(!box) return; box.innerHTML = '';
+        const indexKeys = Object.keys(database);
+        
+        if(indexKeys.length === 0) {
+            box.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:30px; color:#94a3b8; font-weight:600;">System database khali. Profile generate korun.</div>`;
+            return;
+        }
+
+        indexKeys.forEach(id => {
+            const entry = database[id];
+            let paid = entry.transactions ? Object.values(entry.transactions).reduce((s, c) => s + c.amount, 0) : 0;
+            let earned = entry.works ? Object.values(entry.works).reduce((s, c) => s + c.amount, 0) : 0;
+            let remainder = earned - paid;
+
+            const tile = document.createElement('div');
+            tile.className = 'worker-card';
+            tile.onclick = () => routeToSiteSelection(id);
+            tile.innerHTML = `
+                <div class="worker-name">📁 ${entry.name}</div>
+                <div class="worker-meta"><strong>Role:</strong> ${entry.role}</div>
+                <div class="worker-meta" style="margin-top:5px; background: #f8fafc; padding:6px; border-radius:6px;">
+                    <div>Kajer Hisab Total: ₹${earned.toFixed(2)}</div>
+                    <div>Paid Total: ₹${paid.toFixed(2)}</div>
+                </div>
+                <div class="card-actions">
+                    <span style="font-weight:700; font-size:13px; color:${remainder >= 0 ? '#ea580c' : '#16a34a'}">
+                        ${remainder >= 0 ? 'Due (Pabe): ₹' + remainder.toFixed(2) : 'Advance: ₹' + Math.abs(remainder).toFixed(2)}
+                    </span>
+                    <button class="delete-btn" onclick="removeWorkerFile('${id}', event)">❌ Delete</button>
+                </div>
+            `;
+            box.appendChild(tile);
+        });
+    }
+
+    function routeToSiteSelection(id) {
+        activeWorkerId = id;
+        document.getElementById('site-screen-worker-info').innerHTML = `Worker: <strong>${database[id].name}</strong> er jonno project select korun.`;
+        document.getElementById('directory-view').classList.remove('active');
+        document.getElementById('site-select-view').classList.add('active');
+        populateSitesDropdown();
+    }
+
+    function populateSitesDropdown() {
+        const menu = document.getElementById('active-site-dropdown');
+        menu.innerHTML = '<option value="">-- Choose Project Site --</option>';
+        projectSites.forEach(s => { menu.innerHTML += `<option value="${s}">${s}</option>`; });
+        menu.innerHTML += '<option value="--ADD--">+ Add New Custom Site...</option>';
+    }
+
+    function handleSiteSelectionChange(val) {
+        if(val === "--ADD--") {
+            const raw = prompt("Natun Solar Project Site er nam:");
+            if(raw && raw.trim() !== "") {
+                const clean = raw.trim();
+                if(!projectSites.includes(clean)) { projectSites.push(clean); pushSitesToCloud(); }
+                selectedSiteName = clean;
+            }
+        } else { selectedSiteName = val; }
+    }
+
+    function confirmSiteAndOpenFiles() {
+        if(!selectedSiteName) { alert("Doya kore ekta site nirbachon korun!"); return; }
+        const w = database[activeWorkerId];
+        
+        document.getElementById('active-profile-name').innerText = w.name + " (" + w.role + ")";
+        document.getElementById('current-active-site-text').innerText = selectedSiteName;
+        document.getElementById('t-site').value = selectedSiteName;
+        document.getElementById('w-site').value = selectedSiteName;
+
+        document.getElementById('site-select-view').classList.remove('active');
+        document.getElementById('profile-view').classList.add('active');
+        renderProfileData();
+    }
+
+    function editCurrentWorkerInfo() {
+        const w = database[activeWorkerId]; if(!w) return;
+        const n = prompt("Worker er natun name:", w.name); if(n === null) return;
+        const cleanN = n.trim(); if(!cleanN) return;
+        const r = prompt("Worker er natun Designation:", w.role); if(r === null) return;
+
+        database[activeWorkerId].name = cleanN;
+        database[activeWorkerId].role = r.trim() || 'Worker';
+        pushDataToCloud();
+        document.getElementById('active-profile-name').innerText = cleanN + " (" + database[activeWorkerId].role + ")";
+    }
+
+    function removeWorkerFile(id, e) {
+        e.stopPropagation();
+        if(confirm('Apni ki ei profile ti purna muchen phelben?')) { delete database[id]; pushDataToCloud(); }
+    }
+
+    // FORM PROCESSORS
+    function calcWorkForm() {
+        const q = parseFloat(document.getElementById('w-qty').value) || 0;
+        const r = parseFloat(document.getElementById('w-rate').value) || 0;
+        document.getElementById('w-amount').value = (q * r).toFixed(2);
+    }
+
+    function submitTransaction() {
+        const d = document.getElementById('t-date').value;
+        const t = document.getElementById('t-id').value.trim() || 'N/A';
+        const s = document.getElementById('t-site').value;
+        const a = parseFloat(document.getElementById('t-amount').value);
+
+        if(!d || isNaN(a)) { alert('Sothik tathya uposthit korun!'); return; }
+        if(!database[activeWorkerId].transactions) database[activeWorkerId].transactions = {};
+        
+        database[activeWorkerId].transactions['TXN_' + Date.now()] = { date: d, txnId: t, site: s, amount: a };
+        pushDataToCloud();
+        document.getElementById('t-id').value = ''; document.getElementById('t-amount').value = '';
+    }
+
+    function removeTransaction(k) {
+        if(confirm('Transaction-ti muche phelben?')) { delete database[activeWorkerId].transactions[k]; pushDataToCloud(); }
+    }
+
+    function submitWorkRecord() {
+        const s = document.getElementById('w-site').value;
+        const d = document.getElementById('w-date').value;
+        const w = document.getElementById('w-work').value.trim() || 'Solar Project Work';
+        const q = parseFloat(document.getElementById('w-qty').value) || 0;
+        const r = parseFloat(document.getElementById('w-rate').value) || 0;
+        const a = q * r;
+
+        if(!d || q <= 0 || r <= 0) { alert('Calculation indicators khali rakha jabe na!'); return; }
+        if(!database[activeWorkerId].works) database[activeWorkerId].works = {};
+        
+        database[activeWorkerId].works['WRK_' + Date.now()] = { site: s, date: d, work: w, qty: q, rate: r, amount: a };
+        pushDataToCloud();
+        document.getElementById('w-work').value = ''; document.getElementById('w-qty').value = ''; document.getElementById('w-rate').value = ''; document.getElementById('w-amount').value = '';
+    }
+
+    function removeWorkRecord(k) {
+        if(confirm('Kajer entry-ti cancel korben?')) { delete database[activeWorkerId].works[k]; pushDataToCloud(); }
+    }
+
+    // PROFILE VISUALIZERS
+    function renderProfileData() {
+        const target = database[activeWorkerId];
+        const tBody = document.getElementById('txn-table-rows'); tBody.innerHTML = '';
+        let tSum = 0;
+        
+        if(target.transactions) {
+            Object.keys(target.transactions).forEach(k => {
+                const t = target.transactions[k]; tSum += t.amount;
+                tBody.innerHTML += `<tr><td>${t.date}</td><td><code>${t.txnId}</code></td><td>${t.site}</td><td>₹${t.amount.toFixed(2)}</td><td><strong>₹${tSum.toFixed(2)}</strong></td><td><button class="delete-btn" onclick="removeTransaction('${k}')">❌</button></td></tr>`;
+            });
+        }
+        document.getElementById('txn-total-box').innerText = `₹${tSum.toFixed(2)}`;
+
+        const wBody = document.getElementById('work-table-rows'); wBody.innerHTML = '';
+        let wSum = 0;
+        
+        if(target.works) {
+            Object.keys(target.works).forEach(k => {
+                const w = target.works[k]; wSum += w.amount;
+                wBody.innerHTML += `<tr><td><strong>${w.site}</strong></td><td>${w.date}</td><td>${w.work}</td><td>${w.qty}</td><td>₹${w.rate.toFixed(2)}</td><td>₹${w.amount.toFixed(2)}</td><td><button class="delete-btn" onclick="removeWorkRecord('${k}')">❌</button></td></tr>`;
+            });
+        }
+        document.getElementById('work-total-box').innerText = `₹${wSum.toFixed(2)}`;
+
+        let net = wSum - tSum;
+        const netBox = document.getElementById('profile-net-balance');
+        if(net >= 0) { netBox.innerText = `₹${net.toFixed(2)} (Due)`; netBox.style.color = "#ea580c"; } 
+        else { netBox.innerText = `₹${Math.abs(net).toFixed(2)} (Advance)`; netBox.style.color = "#16a34a"; }
+    }
+
+    function backToSiteSelection() {
+        document.getElementById('profile-view').classList.remove('active');
+        document.getElementById('site-select-view').classList.add('active');
+        populateSitesDropdown();
+    }
+
+    function showDirectoryView() {
+        document.getElementById('site-select-view').classList.remove('active');
+        document.getElementById('directory-view').classList.add('active');
+        selectedSiteName = "";
+    }
+
+    // EXCEL EXPORTERS
+    function transmitCSV(content, title) {
+        const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), content], { type: 'text/csv;charset=utf-8;' });
+        const trigger = document.createElement("a");
+        trigger.href = URL.createObjectURL(blob); trigger.setAttribute("download", title);
+        document.body.appendChild(trigger); trigger.click(); trigger.remove();
+    }
+
+    function exportSummaryToExcel() {
+        const nodes = Object.keys(database); if(nodes.length === 0) return;
+        let data = "AI ENTERPRISE - WORKER PORTAL SUMMARY REPORT\nProprietor: Prof-RABIUL SK, GSTIN: 19KFVPS3313Q1Z6\n\nWorker ID,Worker Name,Role,Total Work Cost (Rs.),Total Disbursed (Rs.),Ledger Status,Balance Volume (Rs.)\n";
+        nodes.forEach(id => {
+            const o = database[id];
+            let p = o.transactions ? Object.values(o.transactions).reduce((s,c)=>s+c.amount,0) : 0;
+            let w = o.works ? Object.values(o.works).reduce((s,c)=>s+c.amount,0) : 0;
+            let diff = w - p;
+            data += `"${id}","${o.name}","${o.role}","${w.toFixed(2)}","${p.toFixed(2)}","${diff>=0?'Due':'Advance'}","${Math.abs(diff).toFixed(2)}"\n`;
+        });
+        transmitCSV(data, "AI_Enterprise_Total_Summary.csv");
+    }
+
+    function exportTransactionsToExcel() {
+        const o = database[activeWorkerId]; if(!o || !o.transactions) return;
+        let data = `PAID LEDGER - ${o.name.toUpperCase()} (${o.role})\nAI ENTERPRISE | GSTIN: ${GSTIN_NUMBER}\n\nDate,Transaction ID,Site Context,Paid Volume (Rs.),Accumulated Paid (Rs.)\n`;
+        let acc = 0;
+        Object.values(o.transactions).forEach(t => { acc += t.amount; data += `"${t.date}","${t.txnId}","${t.site}","${t.amount.toFixed(2)}","${acc.toFixed(2)}"\n`; });
+        transmitCSV(data, `Paid_Logs_${o.name.replace(/\s+/g, '_')}.csv`);
+    }
+
+    function exportWorkToExcel() {
+        const o = database[activeWorkerId]; if(!o || !o.works) return;
+        let data = `PERFORMANCE SHEET - ${o.name.toUpperCase()} (${o.role})\nAI ENTERPRISE | GSTIN: ${GSTIN_NUMBER}\n\nSite Context,Date,Work Profile,Quantity,Rate Applied,Net Cost (Rs.)\n`;
+        let acc = 0;
+        Object.values(o.works).forEach(w => { acc += w.amount; data += `"${w.site}","${w.date}","${w.work}","${w.qty}","${w.rate.toFixed(2)}","${w.amount.toFixed(2)}"\n`; });
+        data += `,,,,,Total Sheet Valuation: Rs. ${acc.toFixed(2)}\n`;
+        transmitCSV(data, `Work_Logs_${o.name.replace(/\s+/g, '_')}.csv`);
+    }
+
+    function exportDatabaseBackup() {
+        const str = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(database));
+        const trigger = document.createElement('a'); trigger.setAttribute("href", str); trigger.setAttribute("download", "Emergency_System_Cloud_Backup.json");
+        document.body.appendChild(trigger); trigger.click(); trigger.remove();
+    }
+</script>
+
+</body>
+</html>
